@@ -173,8 +173,10 @@ module RailsPgExtras
     config = @@database_config || ENV["RAILS_PG_EXTRAS_DATABASE_CONFIG"] || ENV["RAILS_PG_EXTRAS_DATABASE_URL"] # Latter is deprecated
 
     if selected_db_key.present?
-      # Prefix thread class key to avoid collisions
-      ar_class = fetch_or_define_ar_class(thread_class_key: "database_#{selected_db_key}", const_name: selected_db_key.classify)
+      # Prefix thread class key and constant to avoid collisions, e.g. with Thread or RailsPgExtras::Web
+      # Characters that a constant can't have are replaced by their code, to keep "animals-db" and "animals_db" apart
+      const_name = "PgExtrasDatabase_#{selected_db_key.gsub(/\W/) { |char| "_#{char.ord}_" }}"
+      ar_class = fetch_or_define_ar_class(thread_class_key: "database_#{selected_db_key}", const_name: const_name)
 
       establish_connection(ar_class: ar_class, config: selected_db_key.to_sym)
     elsif config.present?
