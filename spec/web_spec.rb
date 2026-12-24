@@ -30,6 +30,7 @@ describe RailsPgExtras::Web do
         "primary" => url,
         "web" => url,
         "animals-db" => url,
+        "animals_db" => url,
         "primary_replica" => url.merge("replica" => true),
       },
     }
@@ -51,6 +52,18 @@ describe RailsPgExtras::Web do
     expect(status_for("web")).to eq(200)
     expect(status_for("animals-db")).to eq(200)
     expect(status_for("primary_replica")).to eq(200)
+  end
+
+  it "keeps the connections of databases with similar names apart" do
+    first, second = ["animals-db", "animals_db"].map do |db_key|
+      Thread.current[:rails_pg_extras_db_key] = db_key
+      RailsPgExtras.connection.tap { |connection| connection.execute("SELECT 1") }
+    end
+
+    expect(second.active?).to eq(true)
+    expect(first.active?).to eq(true)
+  ensure
+    Thread.current[:rails_pg_extras_db_key] = nil
   end
 
   it "rejects unknown databases and keeps working" do
