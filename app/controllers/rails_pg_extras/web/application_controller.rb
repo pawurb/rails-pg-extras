@@ -28,6 +28,9 @@ module RailsPgExtras::Web
       http_basic_authenticate_with name: get_user, password: get_password
     end
 
+    # Runs after the authentication, so that only authorized users can find out which databases exist
+    before_action :validate_db_key!
+
     def validate_credentials!
       if (self.class.get_user.blank? || self.class.get_password.blank?) && RailsPgExtras.configuration.public_dashboard != true
         raise "Missing credentials for rails-pg-extras dashboard! If you want to enable public dashboard please set RAILS_PG_EXTRAS_PUBLIC_DASHBOARD=true"
@@ -35,6 +38,16 @@ module RailsPgExtras::Web
     end
 
     private
+
+    def validate_db_key!
+      db_key = params[:db_key].presence
+      return if db_key.nil?
+
+      # Same lookup as in establish_connection, it also finds replicas and other hidden databases
+      unless ActiveRecord::Base.configurations.find_db_config(db_key)
+        raise ActionController::BadRequest, "Unknown database in db_key"
+      end
+    end
 
     def with_selected_database
       Thread.current[:rails_pg_extras_db_key] = params[:db_key].presence
